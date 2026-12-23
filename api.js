@@ -5,8 +5,13 @@
 // configured or unreachable.
 //
 // Set the Worker URL in localStorage "wine_api_base" (or edit API_BASE below).
+// Default to the deployed Worker so clearing site data can't drop the app
+// into local-only mode.
 
-const API_BASE = (localStorage.getItem("wine_api_base") || "").replace(/\/$/, "");
+const DEFAULT_API_BASE = "https://love-wine-api.love-wine.workers.dev";
+const API_BASE = (localStorage.getItem("wine_api_base") || DEFAULT_API_BASE).replace(/\/$/, "");
+window.API_BASE = API_BASE;
+window.DEFAULT_API_BASE = DEFAULT_API_BASE;
 
 // ---- Local IndexedDB fallback (previous behavior) ----
 const DB_NAME = "love-wine";

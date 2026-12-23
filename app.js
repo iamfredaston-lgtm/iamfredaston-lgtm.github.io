@@ -548,7 +548,7 @@ menuBtn.addEventListener("click", () => {
   setVisionKey.value = localStorage.getItem("wine_vision_key") || "";
   setGeminiKey.value = localStorage.getItem("wine_gemini_key") || "";
   setSearchKey.value = localStorage.getItem("wine_search_key") || "";
-  setApiBase.value = localStorage.getItem("wine_api_base") || "";
+  setApiBase.value = localStorage.getItem("wine_api_base") || window.DEFAULT_API_BASE || "";
   // In remote (Worker) mode the AI keys live as server secrets, so hide the
   // per-device key fields and show a note instead.
   const remote = typeof window.dbUseRemote !== "undefined" && window.dbUseRemote;
