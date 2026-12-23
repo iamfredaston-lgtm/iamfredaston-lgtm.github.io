@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Love Wine">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=8">
+  <link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body>
   <div class="app">
@@ -267,11 +267,6 @@
         <p class="settings-hint">Optional. Enriches the summary with average price and review scores.</p>
         </div>
         <p class="settings-hint" id="remoteKeysNote" hidden>AI keys are managed securely on the server — no need to enter them here.</p>
-        <label class="field">
-          <span>API Base URL (Cloudflare Worker)</span>
-          <input id="setApiBase" type="url" placeholder="https://your-worker.workers.dev" autocomplete="off">
-        </label>
-        <p class="settings-hint">Optional. Your deployed Worker URL for cloud storage (Neon + R2). Leave empty to store locally on this device. Reload the app after changing.</p>
         <button class="save-btn" type="submit">Save Keys</button>
         <div class="settings-account">
           <p class="settings-hint" id="accountStatus">Not signed in</p>
@@ -320,10 +315,10 @@
     </div>
   </div>
 
-  <script src="api.js?v=8"></script>
-  <script src="vision.js?v=8"></script>
-  <script src="search.js?v=8"></script>
-  <script src="taxonomy.js?v=8"></script>
-  <script src="app.js?v=8"></script>
+  <script src="api.js?v=9"></script>
+  <script src="vision.js?v=9"></script>
+  <script src="search.js?v=9"></script>
+  <script src="taxonomy.js?v=9"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>

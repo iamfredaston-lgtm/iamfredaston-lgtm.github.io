@@ -531,7 +531,6 @@ const settingsForm = document.getElementById("settingsForm");
 const setVisionKey = document.getElementById("setVisionKey");
 const setGeminiKey = document.getElementById("setGeminiKey");
 const setSearchKey = document.getElementById("setSearchKey");
-const setApiBase = document.getElementById("setApiBase");
 const buildVersionEl = document.getElementById("buildVersion");
 const menuBtn = document.getElementById("menuBtn");
 if (buildVersionEl) buildVersionEl.textContent = "App v12 · Vision " + (window.VISION_BUILD || "?");
@@ -548,7 +547,6 @@ menuBtn.addEventListener("click", () => {
   setVisionKey.value = localStorage.getItem("wine_vision_key") || "";
   setGeminiKey.value = localStorage.getItem("wine_gemini_key") || "";
   setSearchKey.value = localStorage.getItem("wine_search_key") || "";
-  setApiBase.value = localStorage.getItem("wine_api_base") || window.DEFAULT_API_BASE || "";
   // In remote (Worker) mode the AI keys live as server secrets, so hide the
   // per-device key fields and show a note instead.
   const remote = typeof window.dbUseRemote !== "undefined" && window.dbUseRemote;
@@ -569,25 +567,18 @@ settingsForm.addEventListener("submit", (e) => {
   const vk = setVisionKey.value.trim();
   const gk = setGeminiKey.value.trim();
   const sk = setSearchKey.value.trim();
-  const ab = setApiBase.value.trim().replace(/\/$/, "");
   if (vk) localStorage.setItem("wine_vision_key", vk);
   else localStorage.removeItem("wine_vision_key");
   if (gk) localStorage.setItem("wine_gemini_key", gk);
   else localStorage.removeItem("wine_gemini_key");
   if (sk) localStorage.setItem("wine_search_key", sk);
   else localStorage.removeItem("wine_search_key");
-  if (ab) localStorage.setItem("wine_api_base", ab);
-  else localStorage.removeItem("wine_api_base");
   if (window.VISION_CONFIG) window.VISION_CONFIG.apiKey = vk;
   // The search cache is keyed by whether a Tavily key is present, so a change
   // here would otherwise serve stale results — clear it to be safe.
   if (window.searchCache) window.searchCache.clear();
   showToast("Settings saved");
   closeSheet(settingsOverlay);
-  if (ab !== (window.dbUseRemote ? (localStorage.getItem("wine_api_base") || "") : "")) {
-    showToast("Reloading to apply API URL…");
-    setTimeout(() => location.reload(), 800);
-  }
 });
 
 // ---- Save (persist to IndexedDB) ----
