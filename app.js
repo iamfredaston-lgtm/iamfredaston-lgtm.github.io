@@ -536,11 +536,26 @@ const buildVersionEl = document.getElementById("buildVersion");
 const menuBtn = document.getElementById("menuBtn");
 if (buildVersionEl) buildVersionEl.textContent = "App v12 · Vision " + (window.VISION_BUILD || "?");
 
+// In remote (Worker) mode the AI keys come from server secrets. Clear any
+// leftover per-device keys so they don't sit in the browser.
+if (typeof window.dbUseRemote !== "undefined" && window.dbUseRemote) {
+  localStorage.removeItem("wine_vision_key");
+  localStorage.removeItem("wine_gemini_key");
+  localStorage.removeItem("wine_search_key");
+}
+
 menuBtn.addEventListener("click", () => {
   setVisionKey.value = localStorage.getItem("wine_vision_key") || "";
   setGeminiKey.value = localStorage.getItem("wine_gemini_key") || "";
   setSearchKey.value = localStorage.getItem("wine_search_key") || "";
   setApiBase.value = localStorage.getItem("wine_api_base") || "";
+  // In remote (Worker) mode the AI keys live as server secrets, so hide the
+  // per-device key fields and show a note instead.
+  const remote = typeof window.dbUseRemote !== "undefined" && window.dbUseRemote;
+  const lkf = document.getElementById("localKeyFields");
+  const rkn = document.getElementById("remoteKeysNote");
+  if (lkf) lkf.hidden = remote;
+  if (rkn) rkn.hidden = !remote;
   openSheet(settingsOverlay);
 });
 

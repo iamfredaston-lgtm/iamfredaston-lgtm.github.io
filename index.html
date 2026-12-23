@@ -249,6 +249,7 @@
         </button>
       </div>
       <form class="bottle-form" id="settingsForm">
+        <div id="localKeyFields">
         <label class="field">
           <span>Vision API Key (Gemini)</span>
           <input id="setVisionKey" type="password" placeholder="AIza… (for label reading)" autocomplete="off">
@@ -264,6 +265,8 @@
           <input id="setSearchKey" type="password" placeholder="tvly-… (optional, for cost & reviews)" autocomplete="off">
         </label>
         <p class="settings-hint">Optional. Enriches the summary with average price and review scores.</p>
+        </div>
+        <p class="settings-hint" id="remoteKeysNote" hidden>AI keys are managed securely on the server — no need to enter them here.</p>
         <label class="field">
           <span>API Base URL (Cloudflare Worker)</span>
           <input id="setApiBase" type="url" placeholder="https://your-worker.workers.dev" autocomplete="off">
