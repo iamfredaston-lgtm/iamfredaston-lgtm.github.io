@@ -1049,6 +1049,21 @@ async function initClerk() {
       try {
         window.Clerk.mountSignIn(document.getElementById("clerk-signin"));
       } catch (_) {}
+      // TEMP diagnostic: measure where the Clerk sign-in form lands
+      setTimeout(() => {
+        const rect = (el) => {
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) };
+        };
+        const card = document.querySelector(".gate-card");
+        const clerkEl = document.getElementById("clerk-signin");
+        const rootBox = clerkEl && clerkEl.firstElementChild;
+        console.log("DIAG card=" + JSON.stringify(rect(card)));
+        console.log("DIAG clerk=" + JSON.stringify(rect(clerkEl)));
+        console.log("DIAG rootBox=" + JSON.stringify(rect(rootBox)));
+        console.log("DIAG innerWidth=" + window.innerWidth);
+      }, 1500);
     }
   });
   return true;
