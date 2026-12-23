@@ -1046,9 +1046,17 @@ async function initClerk() {
       authToken = null;
       updateAccountUI(null);
       showAuthOverlay(true);
-      try {
-        window.Clerk.mountSignIn(document.getElementById("clerk-signin"));
-      } catch (_) {}
+      // Give the Clerk client a moment to fully hydrate the SignIn component
+      // before mounting — mounting too early can leave the social buttons
+      // (Continue with Google) without active handlers on the very first tap.
+      setTimeout(() => {
+        const host = document.getElementById("clerk-signin");
+        if (host && !host.firstElementChild) {
+          try {
+            window.Clerk.mountSignIn(host);
+          } catch (_) {}
+        }
+      }, 400);
     }
   });
   return true;
