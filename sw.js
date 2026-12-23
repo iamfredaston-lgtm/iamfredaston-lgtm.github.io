@@ -1,4 +1,4 @@
-const CACHE = "love-wine-v31";
+const CACHE = "love-wine-v32";
 const IMAGE_CACHE = "love-wine-images-v1";
 const MAX_IMAGES = 200;
 const ASSETS = [
@@ -85,8 +85,12 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     fetch(event.request)
       .then((response) => {
-        const copy = response.clone();
-        caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+        // Only cache successful responses — never cache 404s (so a transient
+        // 404 during a Pages rebuild can never be served back later).
+        if (response && response.status === 200) {
+          const copy = response.clone();
+          caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+        }
         return response;
       })
       .catch(() =>
