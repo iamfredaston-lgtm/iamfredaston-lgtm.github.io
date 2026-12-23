@@ -1004,16 +1004,30 @@ function updateAccountUI(user) {
 
 function loadClerkScript() {
   return new Promise((resolve, reject) => {
-    // Clerk v5 browser build reads the key from window.__clerk_publishable_key
-    // (or a script data-clerk-publishable-key attribute) at load time.
-    // NOTE: keep on v5 — the v6 browser build does NOT register UI components
-    // (mountSignIn throws "Clerk was not loaded with Ui components"), so the
-    // sign-in form never renders. v5 mounts the sign-in UI correctly.
+    // Clerk v6: the browser build (clerk.browser.js) is the core client only —
+    // the UI components live in the separate @clerk/ui browser bundle, which
+    // registers window.__internal_ClerkUICtor. We load both, then pass that
+    // constructor to Clerk.load({ clerkUICtor }) so mountSignIn works.
+    // (v5 is rejected by the instance with "outdated Clerk version".)
     window.__clerk_publishable_key = CLERK_PUBLISHABLE_KEY;
-    if (window.Clerk) return resolve();
+    const loaded = () => {
+      if (window.Clerk && window.__internal_ClerkUICtor) return resolve();
+      // wait a tick for both scripts to finish
+      setTimeout(() => {
+        if (window.Clerk && window.__internal_ClerkUICtor) resolve();
+        else reject(new Error("Failed to load Clerk UI"));
+      }, 50);
+    };
+    if (window.Clerk && window.__internal_ClerkUICtor) return resolve();
     const s = document.createElement("script");
-    s.src = "https://cdn.jsdelivr.net/npm/@clerk/clerk-js@5/dist/clerk.browser.js";
-    s.onload = () => resolve();
+    s.src = "https://cdn.jsdelivr.net/npm/@clerk/clerk-js@6/dist/clerk.browser.js";
+    s.onload = () => {
+      const ui = document.createElement("script");
+      ui.src = "https://cdn.jsdelivr.net/npm/@clerk/ui@1/dist/ui.browser.js";
+      ui.onload = loaded;
+      ui.onerror = () => reject(new Error("Failed to load Clerk UI"));
+      document.head.appendChild(ui);
+    };
     s.onerror = () => reject(new Error("Failed to load Clerk"));
     document.head.appendChild(s);
   });
@@ -1023,7 +1037,7 @@ async function initClerk() {
   if (!CLERK_PUBLISHABLE_KEY) return false;
   try {
     await loadClerkScript();
-    await window.Clerk.load();
+    await window.Clerk.load({ clerkUICtor: window.__internal_ClerkUICtor });
   } catch (_) {
     return false;
   }
