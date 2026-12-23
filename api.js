@@ -227,10 +227,15 @@ const useRemote = !!API_BASE;
 async function getAllBottles() {
   if (useRemote) {
     try {
-      return await remoteGetAll();
+      const rows = await remoteGetAll();
+      window.__loveWineDiag = { remote: true, ok: true, count: rows.length };
+      return rows;
     } catch (err) {
+      window.__loveWineDiag = { remote: true, ok: false, error: String((err && err.message) || err) };
       // fall through to local on failure
     }
+  } else {
+    window.__loveWineDiag = { remote: false };
   }
   return localGetAll();
 }

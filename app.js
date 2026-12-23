@@ -1098,6 +1098,27 @@ async function init() {
   nextId = (numericIds.length ? Math.max(...numericIds) : 0) + 1;
   setScore(5);
   showHome();
+  showDiag();
+}
+
+// Temporary on-screen diagnostic (remove after fixing). Shows remote fetch state.
+function showDiag() {
+  let el = document.getElementById("diagPanel");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "diagPanel";
+    el.style.cssText = "position:fixed;bottom:4px;left:4px;right:4px;z-index:99999;background:#111;color:#0f0;font:11px/1.4 monospace;padding:6px 8px;border-radius:6px;opacity:.95;white-space:pre-wrap;word-break:break-word;pointer-events:none;";
+    document.body.appendChild(el);
+  }
+  const d = window.__loveWineDiag || {};
+  const signedIn = !!(window.Clerk && window.Clerk.user);
+  const lines = [
+    "DIAG",
+    "signedIn=" + signedIn,
+    "remote=" + (d.remote ? "ON" : "OFF"),
+    d.remote ? ("fetch=" + (d.ok ? "OK(" + d.count + ")" : "ERROR " + d.error)) : "local-only"
+  ];
+  el.textContent = lines.join("\n");
 }
 
 // ---- PWA install banner + Settings install button ----
