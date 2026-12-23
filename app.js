@@ -1049,14 +1049,6 @@ async function initClerk() {
       try {
         window.Clerk.mountSignIn(document.getElementById("clerk-signin"));
       } catch (_) {}
-      setTimeout(() => {
-        const clerkEl = document.getElementById("clerk-signin");
-        const rb = clerkEl && (clerkEl.querySelector('[class*="rootBox"]') || clerkEl.firstElementChild);
-        if (!rb) { console.warn("DIAG: no clerk root"); return; }
-        const r = rb.getBoundingClientRect();
-        const s = getComputedStyle(rb);
-        console.warn("DIAG clerk rootBox x=" + Math.round(r.x) + " w=" + Math.round(r.width) + " pos=" + s.position + " iw=" + window.innerWidth);
-      }, 2500);
     }
   });
   return true;
