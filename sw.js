@@ -1,4 +1,4 @@
-const CACHE = "love-wine-v34";
+const CACHE = "love-wine-v35";
 const IMAGE_CACHE = "love-wine-images-v1";
 const MAX_IMAGES = 200;
 const ASSETS = [
