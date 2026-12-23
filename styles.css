@@ -1366,18 +1366,33 @@ body {
   align-items: center;
   justify-content: center;
   padding: 24px;
+  overflow-y: auto;
   background: linear-gradient(160deg, var(--accent-dark), #3a0e16);
 }
 .gate-overlay[hidden] { display: none; }
 .gate-card {
   width: 100%;
-  max-width: 340px;
+  max-width: 360px;
   background: var(--surface);
   border: 1.5px solid var(--accent);
   border-radius: 20px;
   padding: 32px 26px;
   text-align: center;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+}
+/* Contain & center the Clerk sign-in form inside the gate card */
+#clerk-signin {
+  width: 100%;
+  max-width: 100%;
+  margin: 0 auto;
+}
+#clerk-signin .cl-rootBox,
+#clerk-signin .cl-card {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
 }
 .gate-logo { font-size: 40px; line-height: 1; }
 .gate-title {
