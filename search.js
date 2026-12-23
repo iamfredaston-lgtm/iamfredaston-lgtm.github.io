@@ -56,6 +56,19 @@ async function wikiSummary(title) {
 
 // ---- Tavily (optional) ----
 async function tavilySearch(query) {
+  // Remote mode: route through the Worker proxy, which holds the owner's
+  // shared Tavily key (never exposed in the browser).
+  if (typeof window.apiFetch === "function" && window.dbUseRemote) {
+    try {
+      const res = await window.apiFetch("/api/search", {
+        method: "POST",
+        body: JSON.stringify({ query, max_results: 5 }),
+      });
+      if (res && Array.isArray(res.results)) return res.results;
+    } catch (e) {
+      /* proxy unavailable — fall back to local key below */
+    }
+  }
   const key = getSearchKey();
   if (!key) return [];
   const res = await fetchWithTimeout(TAVILY_URL, {
@@ -152,6 +165,29 @@ async function callGeminiStructure(apiKey, texts) {
 }
 
 async function structureWebResults(webTexts) {
+  if (!webTexts || !webTexts.length) return null;
+  // Remote mode: route through the Worker proxy (shared Gemini key).
+  if (typeof window.apiFetch === "function" && window.dbUseRemote) {
+    try {
+      const res = await window.apiFetch("/api/structure", {
+        method: "POST",
+        body: JSON.stringify({
+          prompt: STRUCTURE_PROMPT,
+          texts: webTexts,
+          model: STRUCTURE_CONFIG.geminiModel,
+        }),
+      });
+      if (res && res.text) {
+        try {
+          return JSON.parse(res.text.replace(/```json|```/g, "").trim());
+        } catch (e) {
+          return null;
+        }
+      }
+    } catch (e) {
+      /* proxy unavailable — fall back to local key below */
+    }
+  }
   const key = getGeminiKey();
   if (!key || !webTexts || !webTexts.length) return null;
   try {
@@ -278,8 +314,10 @@ const CACHE_MAX = 50;
 function cacheKeyFor(details) {
   const base = buildQuery(details).toLowerCase().replace(/\s+/g, " ");
   // Include whether Tavily enrichment is enabled so cached results without a
-  // key are never reused after a key is added (and vice-versa).
-  return getSearchKey() ? base + ":t" : base;
+  // key are never reused after a key is added (and vice-versa). In remote mode
+  // enrichment is always available via the Worker proxy.
+  const enriched = getSearchKey() || (typeof window.dbUseRemote !== "undefined" && window.dbUseRemote);
+  return enriched ? base + ":t" : base;
 }
 
 function getCached(details) {

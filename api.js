@@ -322,3 +322,4 @@ async function uploadImage(blob, filename) {
 window.db = { getAllBottles, addBottle, updateBottle, deleteBottle, getAllCategories, addCategory };
 window.uploadImage = uploadImage;
 window.dbUseRemote = useRemote;
+window.apiFetch = apiFetch;

@@ -212,17 +212,38 @@ function demoExtract() {
 }
 
 async function extractWineInfo(imageBlob) {
-  const key = getApiKey();
+  const dataUrl = await compressImage(imageBlob);
+  const base64 = dataUrl.split(",")[1];
+  const mime = dataUrl.startsWith("data:image/png") ? "image/png" : "image/jpeg";
 
+  // Remote mode: use the Worker proxy, which holds the owner's shared key.
+  // No key is ever exposed in the browser.
+  if (typeof window.apiFetch === "function" && window.dbUseRemote) {
+    try {
+      const res = await window.apiFetch("/api/vision", {
+        method: "POST",
+        body: JSON.stringify({
+          provider: VISION_CONFIG.provider,
+          model: VISION_CONFIG.provider === "gemini" ? VISION_CONFIG.geminiModel : VISION_CONFIG.openaiModel,
+          prompt: EXTRACT_PROMPT,
+          base64,
+          mime,
+          dataUrl,
+        }),
+      });
+      if (res && res.text) return parseResult(res.text);
+    } catch (err) {
+      console.error("Vision proxy failed:", err);
+    }
+  }
+
+  // Local mode fallback: per-user key, or demo data when none is set.
+  const key = getApiKey();
   if (!key) {
     // Simulate a short "reading" delay so the UX feels real.
     await new Promise((r) => setTimeout(r, 1400));
     return { ...demoExtract(), demo: true };
   }
-
-  const dataUrl = await compressImage(imageBlob);
-  const base64 = dataUrl.split(",")[1];
-  const mime = dataUrl.startsWith("data:image/png") ? "image/png" : "image/jpeg";
 
   try {
     let text;
