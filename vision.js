@@ -12,7 +12,7 @@
 const VISION_CONFIG = {
   apiKey: "",
   provider: "gemini", // "openai" | "gemini" (free)
-  geminiModel: "gemini-2.0-flash",
+  geminiModel: "gemini-4-hydrogen",
   openaiEndpoint: "https://api.openai.com/v1/chat/completions",
   openaiModel: "gpt-4o-mini",
 };
