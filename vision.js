@@ -215,6 +215,7 @@ async function extractWineInfo(imageBlob) {
   const dataUrl = await compressImage(imageBlob);
   const base64 = dataUrl.split(",")[1];
   const mime = dataUrl.startsWith("data:image/png") ? "image/png" : "image/jpeg";
+  let proxyError = "";
 
   // Remote mode: use the Worker proxy, which holds the owner's shared key.
   // No key is ever exposed in the browser.
@@ -234,6 +235,7 @@ async function extractWineInfo(imageBlob) {
       if (res && res.text) return parseResult(res.text);
     } catch (err) {
       console.error("Vision proxy failed:", err);
+      proxyError = err && err.message ? err.message : String(err);
     }
   }
 
@@ -242,7 +244,9 @@ async function extractWineInfo(imageBlob) {
   if (!key) {
     // Simulate a short "reading" delay so the UX feels real.
     await new Promise((r) => setTimeout(r, 1400));
-    return { ...demoExtract(), demo: true };
+    const demo = { ...demoExtract(), demo: true };
+    if (proxyError) demo._error = "Vision proxy failed: " + proxyError;
+    return demo;
   }
 
   try {
