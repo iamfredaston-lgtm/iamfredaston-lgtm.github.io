@@ -1461,6 +1461,26 @@ body {
   align-items: flex-start;
 }
 
+/* Offline banner */
+#offlineBanner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  background: #7a1f2b;
+  color: #fff;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 12px;
+  transform: translateY(-100%);
+  transition: transform 0.25s ease;
+}
+#offlineBanner.show {
+  transform: translateY(0);
+}
+
 /* Responsive */
 @media (max-width: 360px) {
   .lib-title { font-size: 24px; }

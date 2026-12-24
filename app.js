@@ -467,6 +467,7 @@ detailOverlay.addEventListener("click", (e) => {
 
 async function saveDetailScore() {
   if (!currentDetailBottle) return;
+  if (isOffline()) { showToast("You're offline — connect to save."); return; }
   currentDetailBottle.score = detailScore;
   try {
     await window.db.updateBottle(currentDetailBottle);
@@ -480,6 +481,7 @@ async function saveDetailScore() {
 
 async function saveDetailNote() {
   if (!currentDetailBottle) return;
+  if (isOffline()) { showToast("You're offline — connect to save."); return; }
   const ta = document.getElementById("detailComment");
   currentDetailBottle.note = ta ? ta.value.trim() : "";
   try {
@@ -494,6 +496,7 @@ async function saveDetailNote() {
 
 async function deleteCurrentBottle() {
   if (!currentDetailBottle) return;
+  if (isOffline()) { showToast("You're offline — connect to delete."); return; }
   if (!confirm("Delete this bottle?")) return;
   const id = currentDetailBottle.id;
   try {
@@ -596,6 +599,10 @@ let savingBottle = false;
 bottleForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   if (savingBottle) return;
+  if (isOffline()) {
+    showToast("You're offline — connect to add wines.");
+    return;
+  }
   const name = fName.value.trim();
   if (!name) {
     fName.focus();
@@ -1089,7 +1096,27 @@ if (signOutBtn) {
   });
 }
 
+// ---- Offline support ----
+function isOffline() {
+  return typeof navigator !== "undefined" && navigator.onLine === false;
+}
+let offlineBanner = null;
+function ensureOfflineBanner() {
+  if (offlineBanner) return offlineBanner;
+  offlineBanner = document.createElement("div");
+  offlineBanner.id = "offlineBanner";
+  offlineBanner.textContent = "Offline — showing saved wines";
+  document.body.appendChild(offlineBanner);
+  return offlineBanner;
+}
+function updateOfflineUI() {
+  ensureOfflineBanner().classList.toggle("show", isOffline());
+}
+window.addEventListener("online", updateOfflineUI);
+window.addEventListener("offline", updateOfflineUI);
+
 async function bootstrap() {
+  updateOfflineUI();
   const usingClerk = await initClerk();
   if (usingClerk) return; // init() runs after sign-in
   showAuthOverlay(false);

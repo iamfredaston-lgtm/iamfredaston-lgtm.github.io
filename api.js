@@ -86,6 +86,18 @@ async function localAddCategory(cat) {
   });
 }
 
+async function localReplaceAll(bottles) {
+  const db = await openLocalDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, "readwrite");
+    const store = tx.objectStore(STORE);
+    store.clear();
+    for (const b of bottles) store.put(b);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
 // ---- Mapping between app bottle shape and Neon row ----
 function bottleToRow(b) {
   const sources = Array.isArray(b.summarySources) ? b.summarySources : [];
@@ -174,28 +186,41 @@ function bottleCategoryLinks(b) {
 // ---- Remote API calls ----
 async function apiFetch(path, options = {}) {
   const token = (typeof window.getAuthToken === "function" && window.getAuthToken()) || "";
-  const res = await fetch(API_BASE + path, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: "Bearer " + token } : {}),
-      ...(options.headers || {}),
-    },
-  });
-  if (!res.ok) {
-    let detail = "";
-    try {
-      const e = await res.json();
-      detail = e.error ? " " + e.error : "";
-    } catch (_) {}
-    throw new Error("API error " + res.status + detail);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(API_BASE + path, {
+      ...options,
+      signal: controller.signal,
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: "Bearer " + token } : {}),
+        ...(options.headers || {}),
+      },
+    });
+    if (!res.ok) {
+      let detail = "";
+      try {
+        const e = await res.json();
+        detail = e.error ? " " + e.error : "";
+      } catch (_) {}
+      throw new Error("API error " + res.status + detail);
+    }
+    return res.json();
+  } finally {
+    clearTimeout(timer);
   }
-  return res.json();
 }
 
 async function remoteGetAll() {
   const rows = await apiFetch("/api/bottles");
-  return rows.map(rowToBottle);
+  const bottles = rows.map(rowToBottle);
+  // Sync cloud records into the local IndexedDB cache so they're available
+  // offline (the service worker caches the shell; this caches the user's data).
+  try {
+    await localReplaceAll(bottles);
+  } catch (_) {}
+  return bottles;
 }
 
 async function remoteAdd(bottle) {
@@ -229,8 +254,12 @@ async function remoteDelete(id) {
 // ---- Public interface ----
 const useRemote = !!API_BASE;
 
+function isOffline() {
+  return typeof navigator !== "undefined" && navigator.onLine === false;
+}
+
 async function getAllBottles() {
-  if (useRemote) {
+  if (useRemote && !isOffline()) {
     try {
       return await remoteGetAll();
     } catch (err) {
@@ -277,7 +306,7 @@ async function deleteBottle(id) {
 }
 
 async function getAllCategories() {
-  if (useRemote) {
+  if (useRemote && !isOffline()) {
     try {
       return await remoteGetAllCategories();
     } catch (err) {
