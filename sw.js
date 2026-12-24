@@ -1,4 +1,4 @@
-const CACHE = "love-wine-v36";
+const CACHE = "love-wine-v37";
 const IMAGE_CACHE = "love-wine-images-v1";
 const MAX_IMAGES = 200;
 const ASSETS = [
@@ -82,6 +82,15 @@ self.addEventListener("fetch", (event) => {
 
   // Same-origin app assets: network-first with cache fallback.
   if (url.origin !== self.location.origin) return;
+
+  // The page requests assets with cache-busting query strings (?v=N). Strip
+  // them for cache matching/putting so a request like ./api.js?v=11 matches
+  // the pre-cached ./api.js (otherwise offline fallback serves index.html for
+  // every asset and the app renders blank).
+  const cleanUrl = new URL(url);
+  cleanUrl.search = "";
+  const cleanRequest = new Request(cleanUrl, { method: "GET" });
+
   event.respondWith(
     fetch(event.request)
       .then((response) => {
@@ -89,13 +98,13 @@ self.addEventListener("fetch", (event) => {
         // 404 during a Pages rebuild can never be served back later).
         if (response && response.status === 200) {
           const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+          caches.open(CACHE).then((cache) => cache.put(cleanRequest, copy));
         }
         return response;
       })
       .catch(() =>
         caches
-          .match(event.request)
+          .match(cleanRequest)
           .then((match) => match || caches.match("./index.html"))
       )
   );
