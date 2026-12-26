@@ -87,6 +87,25 @@
     return String(s || "").trim().toLowerCase();
   }
 
+  // Words that stay lowercase mid-name (e.g. "Côte du Rhône").
+  const SMALL_WORDS = new Set([
+    "de", "du", "des", "la", "le", "les", "el", "los", "las",
+    "di", "del", "della", "e", "y", "et", "of", "the",
+  ]);
+
+  // Canonical display form: "france"/"FRANCE"/"France" -> "France",
+  // "burgundy" -> "Burgundy", "côte du rhône" -> "Côte du Rhône".
+  // Merges case variants so the origin tree doesn't show duplicates.
+  function canonical(s) {
+    const t = String(s || "").trim();
+    if (!t) return t;
+    return t.split(/\s+/).map((w, i) => {
+      const wl = w.toLowerCase();
+      if (i > 0 && SMALL_WORDS.has(wl)) return wl;
+      return w.split("'").map((p) => (p ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : p)).join("'");
+    }).join(" ");
+  }
+
   function grapeColor(grape) {
     if (!grape) return null;
     const g = norm(grape);
@@ -138,7 +157,12 @@
     } else if (rest.length === 1) {
       region = rest[0];
     }
-    return { country, region, village };
+    // Canonicalize (title-case) so "France", "france", "FRANCE" all merge.
+    return {
+      country: country ? canonical(country) : null,
+      region: region ? canonical(region) : null,
+      village: village ? canonical(village) : null,
+    };
   }
 
   // Build the full category tree from the live bottle list.
