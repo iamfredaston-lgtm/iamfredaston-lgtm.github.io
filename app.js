@@ -1142,9 +1142,6 @@ const installBanner = document.getElementById("installBanner");
 const installBtn = document.getElementById("installBtn");
 const installDismiss = document.getElementById("installDismiss");
 const installHint = document.getElementById("installHint");
-const installSettingsBtn = document.getElementById("installSettingsBtn");
-const installSettingsLabel = document.getElementById("installSettingsLabel");
-const installSettingsHint = document.getElementById("installSettingsHint");
 const installHomeBtn = document.getElementById("installHomeBtn");
 const installHomeLabel = document.getElementById("installHomeLabel");
 const installHomeHint = document.getElementById("installHomeHint");
@@ -1154,22 +1151,6 @@ const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
 const isStandalone =
   window.matchMedia("(display-mode: standalone)").matches ||
   navigator.standalone === true;
-
-function updateInstallSettingsUI() {
-  if (!installSettingsBtn) return;
-  if (isStandalone) {
-    installSettingsLabel.textContent = "Love Wine is installed";
-    installSettingsHint.textContent = "You can open it from your home screen anytime.";
-    installSettingsBtn.classList.add("installed");
-    installSettingsBtn.disabled = true;
-  } else if (isIOS) {
-    installSettingsLabel.textContent = "How to install Love Wine";
-    installSettingsHint.textContent = "In Safari, tap Share → “Add to Home Screen”.";
-  } else {
-    installSettingsLabel.textContent = "Install Love Wine as an app";
-    installSettingsHint.textContent = "Add it to your home screen for one-tap access.";
-  }
-}
 
 function updateInstallHomeUI() {
   if (!installHomeBtn) return;
@@ -1193,7 +1174,6 @@ window.addEventListener("beforeinstallprompt", (e) => {
   deferredPrompt = e;
   installHint.textContent = "Install as an app on this device";
   showInstallBanner();
-  updateInstallSettingsUI();
   updateInstallHomeUI();
 });
 
@@ -1230,34 +1210,12 @@ installHomeBtn.addEventListener("click", async () => {
   }
 });
 
-// ---- Banner selfie / profile photo ----
-installSettingsBtn.addEventListener("click", async () => {
-  if (deferredPrompt) {
-    deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    if (outcome === "accepted") {
-      installBanner.hidden = true;
-      updateInstallSettingsUI();
-      updateInstallHomeUI();
-    }
-    deferredPrompt = null;
-  } else if (isIOS && !isStandalone) {
-    installSettingsLabel.textContent = "How to install Love Wine";
-    installSettingsHint.textContent =
-      "In Safari, tap the Share button, then choose “Add to Home Screen”.";
-  } else {
-    installSettingsHint.textContent =
-      "Your browser didn't offer an install prompt here. In your browser menu, choose “Add to Home Screen” or “Install app”.";
-  }
-});
-
 installDismiss.addEventListener("click", () => {
   installBanner.hidden = true;
 });
 
 window.addEventListener("appinstalled", () => {
   installBanner.hidden = true;
-  updateInstallSettingsUI();
   updateInstallHomeUI();
 });
 
@@ -1267,7 +1225,6 @@ if (isIOS && !isStandalone) {
   showInstallBanner();
 }
 
-updateInstallSettingsUI();
 updateInstallHomeUI();
 
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
