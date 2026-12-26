@@ -527,62 +527,13 @@ recentList.addEventListener("click", (e) => {
   if (b) openDetail(b);
 });
 
-// ---- Settings ----
-const settingsOverlay = document.getElementById("settingsOverlay");
-const settingsClose = document.getElementById("settingsClose");
-const settingsForm = document.getElementById("settingsForm");
-const setVisionKey = document.getElementById("setVisionKey");
-const setGeminiKey = document.getElementById("setGeminiKey");
-const setSearchKey = document.getElementById("setSearchKey");
-const buildVersionEl = document.getElementById("buildVersion");
-const menuBtn = document.getElementById("menuBtn");
-if (buildVersionEl) buildVersionEl.textContent = "App v12 · Vision " + (window.VISION_BUILD || "?");
-
-// In remote (Worker) mode the AI keys come from server secrets. Clear any
-// leftover per-device keys so they don't sit in the browser.
+// AI keys now live as server secrets in the Worker; clear any leftover
+// per-device keys so they don't sit in the browser.
 if (typeof window.dbUseRemote !== "undefined" && window.dbUseRemote) {
   localStorage.removeItem("wine_vision_key");
   localStorage.removeItem("wine_gemini_key");
   localStorage.removeItem("wine_search_key");
 }
-
-menuBtn.addEventListener("click", () => {
-  setVisionKey.value = localStorage.getItem("wine_vision_key") || "";
-  setGeminiKey.value = localStorage.getItem("wine_gemini_key") || "";
-  setSearchKey.value = localStorage.getItem("wine_search_key") || "";
-  // In remote (Worker) mode the AI keys live as server secrets, so hide the
-  // per-device key fields and show a note instead.
-  const remote = typeof window.dbUseRemote !== "undefined" && window.dbUseRemote;
-  const lkf = document.getElementById("localKeyFields");
-  const rkn = document.getElementById("remoteKeysNote");
-  if (lkf) lkf.hidden = remote;
-  if (rkn) rkn.hidden = !remote;
-  openSheet(settingsOverlay);
-});
-
-settingsClose.addEventListener("click", () => closeSheet(settingsOverlay));
-settingsOverlay.addEventListener("click", (e) => {
-  if (e.target === settingsOverlay) closeSheet(settingsOverlay);
-});
-
-settingsForm.addEventListener("submit", (e) => {
-  e.preventDefault();
-  const vk = setVisionKey.value.trim();
-  const gk = setGeminiKey.value.trim();
-  const sk = setSearchKey.value.trim();
-  if (vk) localStorage.setItem("wine_vision_key", vk);
-  else localStorage.removeItem("wine_vision_key");
-  if (gk) localStorage.setItem("wine_gemini_key", gk);
-  else localStorage.removeItem("wine_gemini_key");
-  if (sk) localStorage.setItem("wine_search_key", sk);
-  else localStorage.removeItem("wine_search_key");
-  if (window.VISION_CONFIG) window.VISION_CONFIG.apiKey = vk;
-  // The search cache is keyed by whether a Tavily key is present, so a change
-  // here would otherwise serve stale results — clear it to be safe.
-  if (window.searchCache) window.searchCache.clear();
-  showToast("Settings saved");
-  closeSheet(settingsOverlay);
-});
 
 // ---- Save (persist to IndexedDB) ----
 function dataURLtoBlob(dataURL) {
@@ -705,7 +656,6 @@ viewAllLink.addEventListener("click", (e) => {
   showWines();
 });
 
-menuBtnWines.addEventListener("click", () => menuBtn.click());
 homeBtnWines.addEventListener("click", () => showHome());
 
 function icon(name) {
@@ -734,7 +684,13 @@ function groupRow(icon, title, sub, actAttrs) {
 
 function countOrigin(tree) {
   let n = 0;
-  for (const c of Object.keys(tree.originMap)) n += 1 + tree.originMap[c].regions.size;
+  for (const c of Object.keys(tree.originMap)) {
+    if (c === "__orphan") continue;
+    n += 1; // the country
+    for (const r of Object.keys(tree.originMap[c].regions)) {
+      n += 1 + tree.originMap[c].regions[r].size; // region + its villages
+    }
+  }
   return n;
 }
 
@@ -772,25 +728,51 @@ function groupsHTML() {
 function originCountriesHTML() {
   const tree = window.taxonomy.buildTree(bottles);
   const countries = Object.keys(tree.originMap).filter((c) => c !== "__orphan");
-  const rows = countries.map((c) => `
+  const rows = countries.map((c) => {
+    const regions = Object.keys(tree.originMap[c].regions);
+    return `
     <button class="search-row" data-act="country" data-country="${escapeHtml(c)}" type="button">
       <span class="row-icon">${icon("globe")}</span>
-      <span class="row-main"><strong>${escapeHtml(c)}</strong><small>${tree.originMap[c].regions.size} region${tree.originMap[c].regions.size === 1 ? "" : "s"}</small></span>
+      <span class="row-main"><strong>${escapeHtml(c)}</strong><small>${regions.length} region${regions.length === 1 ? "" : "s"}</small></span>
       <span class="row-chevron">›</span>
-    </button>`).join("");
+    </button>`;
+  }).join("");
   return `<div class="search-groups">${rows}</div>`;
 }
 
 function originRegionsHTML(country) {
   const tree = window.taxonomy.buildTree(bottles);
-  const regions = tree.originMap[country] ? [...tree.originMap[country].regions] : [];
-  const rows = regions.map((r) => `
-    <button class="search-row" data-act="region" data-region="${escapeHtml(r)}" type="button">
+  const regions = tree.originMap[country] ? Object.keys(tree.originMap[country].regions) : [];
+  const rows = regions.map((r) => {
+    const villages = tree.originMap[country].regions[r];
+    const hasVillages = villages && villages.size > 0;
+    return `
+    <button class="search-row" data-act="region" data-region="${escapeHtml(r)}" data-country="${escapeHtml(country)}" type="button">
       <span class="row-icon">${icon("pin")}</span>
-      <span class="row-main"><strong>${escapeHtml(r)}</strong><small>${escapeHtml(country)}</small></span>
+      <span class="row-main"><strong>${escapeHtml(r)}</strong><small>${hasVillages ? villages.size + " village" + (villages.size === 1 ? "" : "s") : escapeHtml(country)}</small></span>
+      <span class="row-chevron">›</span>
+    </button>`;
+  }).join("");
+  return `<div class="search-groups"><p class="search-crumb">${escapeHtml(country)}</p>${rows}</div>`;
+}
+
+function originVillagesHTML(country, region) {
+  const tree = window.taxonomy.buildTree(bottles);
+  const villages = tree.originMap[country] && tree.originMap[country].regions[region]
+    ? [...tree.originMap[country].regions[region]] : [];
+  const allRow = `
+    <button class="search-row" data-act="region-results" data-region="${escapeHtml(region)}" type="button">
+      <span class="row-icon">${icon("glass")}</span>
+      <span class="row-main"><strong>All ${escapeHtml(region)} wines</strong><small>${escapeHtml(country)}</small></span>
+      <span class="row-chevron">›</span>
+    </button>`;
+  const rows = villages.map((v) => `
+    <button class="search-row" data-act="village" data-village="${escapeHtml(v)}" type="button">
+      <span class="row-icon">${icon("pin")}</span>
+      <span class="row-main"><strong>${escapeHtml(v)}</strong><small>${escapeHtml(region)}</small></span>
       <span class="row-chevron">›</span>
     </button>`).join("");
-  return `<div class="search-groups"><p class="search-crumb">${escapeHtml(country)}</p>${rows}</div>`;
+  return `<div class="search-groups"><p class="search-crumb">${escapeHtml(country)} › ${escapeHtml(region)}</p>${allRow}${rows}</div>`;
 }
 
 function grapeColorsHTML() {
@@ -893,6 +875,7 @@ function renderSearchView() {
   if (view.type === "groups") html = groupsHTML();
   else if (view.type === "origin") html = originCountriesHTML();
   else if (view.type === "origin-regions") html = originRegionsHTML(view.country);
+  else if (view.type === "origin-villages") html = originVillagesHTML(view.country, view.region);
   else if (view.type === "grape") html = grapeColorsHTML();
   else if (view.type === "grape-varietals") html = grapeVarietalsHTML(view.color);
   else if (view.type === "classification") html = classificationHTML();
@@ -918,8 +901,27 @@ searchScreenBody.addEventListener("click", (e) => {
     return;
   }
   if (act === "region") {
+    const country = el.dataset.country;
+    const v = el.dataset.region;
+    const tree = window.taxonomy.buildTree(bottles);
+    const villages = tree.originMap[country] && tree.originMap[country].regions[v];
+    if (villages && villages.size > 0) {
+      searchStack.push({ type: "origin-villages", country, region: v });
+    } else {
+      searchStack.push({ type: "results", value: v, bottles: window.taxonomy.matchingBottles(bottles, "origin_region", v) });
+    }
+    renderSearchView();
+    return;
+  }
+  if (act === "region-results") {
     const v = el.dataset.region;
     searchStack.push({ type: "results", value: v, bottles: window.taxonomy.matchingBottles(bottles, "origin_region", v) });
+    renderSearchView();
+    return;
+  }
+  if (act === "village") {
+    const v = el.dataset.village;
+    searchStack.push({ type: "results", value: v, bottles: window.taxonomy.matchingBottles(bottles, "origin_village", v) });
     renderSearchView();
     return;
   }
@@ -1004,17 +1006,6 @@ function showAuthOverlay(show) {
   if (el) el.hidden = !show;
 }
 
-function updateAccountUI(user) {
-  const status = document.getElementById("accountStatus");
-  const btn = document.getElementById("signOutBtn");
-  if (status) {
-    status.textContent = user
-      ? "Signed in as " + (user.primaryEmailAddress?.emailAddress || user.id)
-      : "Not signed in";
-  }
-  if (btn) btn.hidden = !user;
-}
-
 function loadClerkScript() {
   return new Promise((resolve, reject) => {
     // Clerk v6: the browser build (clerk.browser.js) is the core client only —
@@ -1057,7 +1048,6 @@ async function initClerk() {
   window.Clerk.addListener(({ user }) => {
     if (user) {
       showAuthOverlay(false);
-      updateAccountUI(user);
       // Wait for the session token BEFORE init() so the first remote fetch
       // carries the Bearer token. Otherwise init() fetches with authToken=null,
       // the Worker returns 401, and the app silently falls back to local
@@ -1071,7 +1061,6 @@ async function initClerk() {
       }).catch(() => { authToken = null; startApp(); });
     } else {
       authToken = null;
-      updateAccountUI(null);
       showAuthOverlay(true);
       // Give the Clerk client a moment to fully hydrate the SignIn component
       // before mounting — mounting too early can leave the social buttons
@@ -1087,13 +1076,6 @@ async function initClerk() {
     }
   });
   return true;
-}
-
-const signOutBtn = document.getElementById("signOutBtn");
-if (signOutBtn) {
-  signOutBtn.addEventListener("click", async () => {
-    try { await window.Clerk.signOut(); } catch (_) {}
-  });
 }
 
 // ---- Offline support ----

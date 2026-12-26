@@ -53,6 +53,36 @@
     "lebanon", "japan", "mexico", "romania", "georgia", "israel", "china",
   ];
 
+  // Known wine regions -> their country. Lets a lone "Burgundy" (no country in
+  // the origin text) still nest under France instead of appearing at the top
+  // level with the countries.
+  const KNOWN_REGIONS = {
+    "burgundy": "france", "bourgogne": "france", "bordeaux": "france",
+    "champagne": "france", "loire": "france", "alsace": "france",
+    "rhône": "france", "rhone": "france", "provence": "france",
+    "languedoc": "france", "beaujolais": "france", "cognac": "france",
+    "jura": "france", "savoie": "france", "sancerre": "france",
+    "chablis": "france", "côte du rhône": "france", "cotes du rhone": "france",
+    "tuscany": "italy", "toscana": "italy", "piedmont": "italy",
+    "piemonte": "italy", "veneto": "italy", "sicily": "italy",
+    "puglia": "italy", "lombardy": "italy", "campania": "italy",
+    "alto adige": "italy", "friuli": "italy", "chianti": "italy",
+    "barolo": "italy", "barbaresco": "italy", "valpolicella": "italy",
+    "rioja": "spain", "ribera del duero": "spain", "priorat": "spain",
+    "penedès": "spain", "penedes": "spain", "rías baixas": "spain",
+    "rias baixas": "spain", "jerez": "spain", "cava": "spain",
+    "mosel": "germany", "rheingau": "germany", "pfalz": "germany",
+    "baden": "germany", "franconia": "germany",
+    "douro": "portugal", "alentejo": "portugal", "vinho verde": "portugal",
+    "napa valley": "usa", "sonoma": "usa", "willamette": "usa",
+    "walla walla": "usa", "finger lakes": "usa", "santa barbara": "usa",
+    "barossa": "australia", "yarra valley": "australia", "hunter valley": "australia",
+    "marlborough": "new zealand", "central otago": "new zealand",
+    "hawke's bay": "new zealand", "mendoza": "argentina",
+    "maipo": "chile", "colchagua": "chile", "casablanca": "chile",
+    "stellenbosch": "south africa", "swartland": "south africa",
+  };
+
   function norm(s) {
     return String(s || "").trim().toLowerCase();
   }
@@ -70,17 +100,45 @@
     return null;
   }
 
-  // Parse free-text origin "Burgundy, France" -> { region, country }.
+  // Parse free-text origin "Volnay, Burgundy, France" -> { country, region, village }.
+  // Order is most-specific first: village, region, country. Returns nulls for
+  // missing parts. A lone region (e.g. "Burgundy") infers its country from
+  // KNOWN_REGIONS so it nests under the right country.
   function parseOrigin(origin) {
-    if (!origin) return { region: null, country: null };
+    const none = { country: null, region: null, village: null };
+    if (!origin) return none;
     const parts = String(origin).split(",").map((s) => s.trim()).filter(Boolean);
-    if (parts.length === 0) return { region: null, country: null };
-    if (parts.length >= 2) {
-      return { region: parts[0], country: parts[parts.length - 1] };
+    if (parts.length === 0) return none;
+
+    // Country = the last part if it's a known country, else any part that is.
+    let country = null;
+    let rest = parts.slice();
+    if (KNOWN_COUNTRIES.includes(norm(parts[parts.length - 1]))) {
+      country = parts[parts.length - 1];
+      rest = parts.slice(0, -1);
+    } else {
+      const idx = parts.findIndex((p) => KNOWN_COUNTRIES.includes(norm(p)));
+      if (idx >= 0) {
+        country = parts[idx];
+        rest = parts.filter((_, i) => i !== idx);
+      }
     }
-    const t = norm(parts[0]);
-    if (KNOWN_COUNTRIES.includes(t)) return { region: null, country: parts[0] };
-    return { region: parts[0], country: null };
+
+    // No explicit country but the least-specific part is a known region -> infer.
+    if (!country && rest.length && KNOWN_REGIONS[norm(rest[rest.length - 1])]) {
+      country = KNOWN_REGIONS[norm(rest[rest.length - 1])];
+    }
+
+    // Remaining parts, least-specific last: region = last, village = the rest.
+    let region = null;
+    let village = null;
+    if (rest.length >= 2) {
+      region = rest[rest.length - 1];
+      village = rest.slice(0, -1).join(", ");
+    } else if (rest.length === 1) {
+      region = rest[0];
+    }
+    return { country, region, village };
   }
 
   // Build the full category tree from the live bottle list.
@@ -90,13 +148,17 @@
     const classMap = {};
     const vintageMap = {};
     for (const b of bottles) {
-      const { region, country } = parseOrigin(b.region || b.origin);
+      const { country, region, village } = parseOrigin(b.region || b.origin);
       if (country) {
-        if (!originMap[country]) originMap[country] = { regions: new Set() };
-        if (region) originMap[country].regions.add(region);
+        if (!originMap[country]) originMap[country] = { regions: {} };
+        if (region) {
+          if (!originMap[country].regions[region]) originMap[country].regions[region] = new Set();
+          if (village) originMap[country].regions[region].add(village);
+        }
       } else if (region) {
-        if (!originMap.__orphan) originMap.__orphan = { regions: new Set() };
-        originMap.__orphan.regions.add(region);
+        if (!originMap.__orphan) originMap.__orphan = { regions: {} };
+        if (!originMap.__orphan.regions[region]) originMap.__orphan.regions[region] = new Set();
+        if (village) originMap.__orphan.regions[region].add(village);
       }
       const grape = b.type || b.grape;
       const color = grapeColor(grape);
@@ -125,6 +187,9 @@
       }
       if (kind === "origin_region") {
         return norm(parseOrigin(b.region || b.origin).region) === v;
+      }
+      if (kind === "origin_village") {
+        return norm(parseOrigin(b.region || b.origin).village) === v;
       }
       if (kind === "grape_color") {
         return grapeColor(b.type || b.grape) === value;

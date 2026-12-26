@@ -404,12 +404,16 @@ async function registerDiscoveredCategories(info) {
   if (!info || !window.db || !window.db.addCategory) return;
   const cats = [];
   if (info.region && window.taxonomy) {
-    const { region, country } = window.taxonomy.parseOrigin(info.region);
+    const { region, country, village } = window.taxonomy.parseOrigin(info.region);
     if (country) {
       cats.push({ kind: "origin_country", name: country, parent: null });
-      if (region) cats.push({ kind: "origin_region", name: region, parent: country });
+      if (region) {
+        cats.push({ kind: "origin_region", name: region, parent: country });
+        if (village) cats.push({ kind: "origin_village", name: village, parent: region });
+      }
     } else if (region) {
       cats.push({ kind: "origin_region", name: region, parent: null });
+      if (village) cats.push({ kind: "origin_village", name: village, parent: region });
     }
   }
   if (info.grape) {

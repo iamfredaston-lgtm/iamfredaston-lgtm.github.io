@@ -163,12 +163,16 @@ function rowToBottle(row) {
 function bottleCategoryLinks(b) {
   const links = [];
   if (window.taxonomy) {
-    const { region, country } = window.taxonomy.parseOrigin(b.region || b.origin);
+    const { region, country, village } = window.taxonomy.parseOrigin(b.region || b.origin);
     if (country) {
       links.push({ kind: "origin_country", name: country, parent: null });
-      if (region) links.push({ kind: "origin_region", name: region, parent: country });
+      if (region) {
+        links.push({ kind: "origin_region", name: region, parent: country });
+        if (village) links.push({ kind: "origin_village", name: village, parent: region });
+      }
     } else if (region) {
       links.push({ kind: "origin_region", name: region, parent: null });
+      if (village) links.push({ kind: "origin_village", name: village, parent: region });
     }
     const grape = b.type || b.grape;
     const color = window.taxonomy.grapeColor(grape);
