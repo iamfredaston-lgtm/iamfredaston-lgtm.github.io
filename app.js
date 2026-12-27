@@ -775,28 +775,28 @@ function originVillagesHTML(country, region) {
   return `<div class="search-groups"><p class="search-crumb">${escapeHtml(country)} › ${escapeHtml(region)}</p>${allRow}${rows}</div>`;
 }
 
-function grapeColorsHTML() {
+function grapeVarietalsHTML() {
   const tree = window.taxonomy.buildTree(bottles);
-  const colors = Object.keys(tree.grapeMap);
-  const rows = colors.map((c) => `
-    <button class="search-row" data-act="color" data-color="${escapeHtml(c)}" type="button">
-      <span class="row-icon">${icon("grape")}</span>
-      <span class="row-main"><strong>${escapeHtml(c)}</strong><small>${tree.grapeMap[c].varietals.size} grape${tree.grapeMap[c].varietals.size === 1 ? "" : "s"}</small></span>
-      <span class="row-chevron">›</span>
-    </button>`).join("");
-  return `<div class="search-groups">${rows}</div>`;
-}
-
-function grapeVarietalsHTML(color) {
-  const tree = window.taxonomy.buildTree(bottles);
-  const varietals = tree.grapeMap[color] ? [...tree.grapeMap[color].varietals] : [];
+  // Flatten all colors into one deduplicated, sorted list of varieties.
+  const seen = new Set();
+  const varietals = [];
+  for (const c of Object.keys(tree.grapeMap)) {
+    for (const v of tree.grapeMap[c].varietals) {
+      const key = String(v).trim().toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        varietals.push(v);
+      }
+    }
+  }
+  varietals.sort((a, b) => a.localeCompare(b));
   const rows = varietals.map((v) => `
     <button class="search-row" data-act="varietal" data-varietal="${escapeHtml(v)}" type="button">
       <span class="row-icon">${icon("glass")}</span>
-      <span class="row-main"><strong>${escapeHtml(v)}</strong><small>${escapeHtml(color)}</small></span>
+      <span class="row-main"><strong>${escapeHtml(v)}</strong></span>
       <span class="row-chevron">›</span>
     </button>`).join("");
-  return `<div class="search-groups"><p class="search-crumb">${escapeHtml(color)}</p>${rows}</div>`;
+  return `<div class="search-groups">${rows}</div>`;
 }
 
 function classificationHTML() {
@@ -876,8 +876,7 @@ function renderSearchView() {
   else if (view.type === "origin") html = originCountriesHTML();
   else if (view.type === "origin-regions") html = originRegionsHTML(view.country);
   else if (view.type === "origin-villages") html = originVillagesHTML(view.country, view.region);
-  else if (view.type === "grape") html = grapeColorsHTML();
-  else if (view.type === "grape-varietals") html = grapeVarietalsHTML(view.color);
+  else if (view.type === "grape") html = grapeVarietalsHTML();
   else if (view.type === "classification") html = classificationHTML();
   else if (view.type === "vintage") html = vintageHTML();
   else if (view.type === "score") html = scoreHTML();
@@ -922,11 +921,6 @@ searchScreenBody.addEventListener("click", (e) => {
   if (act === "village") {
     const v = el.dataset.village;
     searchStack.push({ type: "results", value: v, bottles: window.taxonomy.matchingBottles(bottles, "origin_village", v) });
-    renderSearchView();
-    return;
-  }
-  if (act === "color") {
-    searchStack.push({ type: "grape-varietals", color: el.dataset.color });
     renderSearchView();
     return;
   }
