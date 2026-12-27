@@ -1063,7 +1063,16 @@ async function initClerk() {
         const host = document.getElementById("clerk-signin");
         if (host && !host.firstElementChild) {
           try {
-            window.Clerk.mountSignIn(host);
+            // Always return to THIS app after sign-in/up, no matter what the
+            // Clerk instance's configured URLs say. This is what makes Clerk
+            // point people to the correct URL (the app), not to the instance's
+            // default redirect (organic-squirrel-14.accounts.dev).
+            const APP_URL = location.origin + location.pathname;
+            window.Clerk.mountSignIn(host, {
+              redirectUrl: APP_URL,
+              afterSignInUrl: APP_URL,
+              afterSignUpUrl: APP_URL,
+            });
           } catch (_) {}
         }
       }, 400);
