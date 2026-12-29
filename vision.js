@@ -223,6 +223,7 @@ async function extractWineInfo(imageBlob) {
     try {
       const res = await window.apiFetch("/api/vision", {
         method: "POST",
+        timeout: 25000,
         body: JSON.stringify({
           provider: VISION_CONFIG.provider,
           model: VISION_CONFIG.provider === "gemini" ? VISION_CONFIG.geminiModel : VISION_CONFIG.openaiModel,

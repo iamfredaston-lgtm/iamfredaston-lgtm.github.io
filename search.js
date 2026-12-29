@@ -68,6 +68,7 @@ async function tavilySearch(query) {
     try {
       const res = await window.apiFetch("/api/search", {
         method: "POST",
+        timeout: 25000,
         body: JSON.stringify({ query, max_results: 5 }),
       });
       if (res && Array.isArray(res.results)) return res.results;
@@ -99,6 +100,7 @@ async function wineApiSearch(query, limit = 5) {
     if (typeof window.apiFetch === "function" && window.dbUseRemote) {
       const res = await window.apiFetch("/api/wineapi", {
         method: "POST",
+        timeout: 25000,
         body: JSON.stringify({ query, limit }),
       });
       if (!res.ok) {
@@ -259,6 +261,7 @@ async function structureWebResults(webTexts) {
     try {
       const res = await window.apiFetch("/api/structure", {
         method: "POST",
+        timeout: 25000,
         body: JSON.stringify({
           prompt: STRUCTURE_PROMPT,
           texts: webTexts,

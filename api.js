@@ -191,10 +191,12 @@ function bottleCategoryLinks(b) {
 async function apiFetch(path, options = {}) {
   const token = (typeof window.getAuthToken === "function" && window.getAuthToken()) || "";
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 8000);
+  const timeoutMs = options.timeout || 8000;
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const { timeout, ...rest } = options;
   try {
     const res = await fetch(API_BASE + path, {
-      ...options,
+      ...rest,
       signal: controller.signal,
       headers: {
         "Content-Type": "application/json",
