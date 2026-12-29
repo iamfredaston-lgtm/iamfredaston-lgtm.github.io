@@ -94,14 +94,53 @@ async function tavilySearch(query) {
 // service; locally a key can be set in localStorage "wine_wineapi_key".
 // Returns { texts, structured } where texts feed the Gemini structuring
 // pass and structured carries the raw records for direct field use.
-async function wineApiSearch(query, limit = 5) {
+// WineAPI's search is fuzzy, so a long query can return a wrong top match.
+// We score every result against the wine details we already know and keep
+// the best one instead of trusting results[0].
+function normWine(s) {
+  return String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+function scoreWineResult(result, details) {
+  if (!result || !details) return 0;
+  let score = 0;
+  const rName = normWine(result.name);
+  const rWinery = normWine(result.winery);
+  const rRegion = normWine(result.region);
+  const dProducer = normWine(details.producer);
+  const dName = normWine(details.name);
+  const dVarietal = normWine(details.varietal);
+  const dRegion = normWine(details.region);
+  const dVintage = String(details.vintage || "").trim();
+  if (dProducer && rWinery && (rWinery.includes(dProducer) || dProducer.includes(rWinery))) score += 40;
+  if (dName && rName && (rName.includes(dName) || dName.includes(rName))) score += 30;
+  if (dRegion && rRegion && (rRegion.includes(dRegion) || dRegion.includes(rRegion))) score += 15;
+  if (dVarietal && result.type && normWine(result.type).includes(dVarietal)) score += 10;
+  if (dVintage && result.vintage && String(result.vintage) === dVintage) score += 5;
+  return score;
+}
+
+function pickBestWineResult(results, details) {
+  let best = null;
+  let bestScore = 0;
+  for (const r of results || []) {
+    const s = scoreWineResult(r, details);
+    if (s > bestScore) {
+      bestScore = s;
+      best = r;
+    }
+  }
+  return { best, bestScore };
+}
+
+async function wineApiSearch(query, details, limit = 5) {
   try {
     let data;
     if (typeof window.apiFetch === "function" && window.dbUseRemote) {
       const res = await window.apiFetch("/api/wineapi", {
         method: "POST",
         timeout: 25000,
-        body: JSON.stringify({ query, limit }),
+        body: JSON.stringify({ query, details, limit }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
@@ -115,18 +154,19 @@ async function wineApiSearch(query, limit = 5) {
       const res = await fetchWithTimeout(url, { headers: { "X-API-Key": key } }, 15000);
       if (!res.ok) throw new Error("WineAPI error (" + res.status + ")");
       const searchData = await res.json();
+      const { best: scored } = pickBestWineResult(searchData.results || [], details);
       let detail = null;
-      if (searchData.results && searchData.results.length && searchData.results[0].id) {
+      if (scored && scored.id) {
         try {
           const dres = await fetchWithTimeout(
-            WINEAPI_URL + "/wines/" + searchData.results[0].id,
+            WINEAPI_URL + "/wines/" + scored.id,
             { headers: { "X-API-Key": key } },
             15000
           );
           if (dres.ok) detail = await dres.json();
         } catch (e) { /* detail optional */ }
       }
-      data = { results: searchData.results, detail };
+      data = { results: scored ? [scored] : [], detail };
     }
     const results = (data.results || []).slice(0, limit);
     if (!results.length) return { texts: [], structured: null };
@@ -466,7 +506,7 @@ async function doSearch(details) {
   // structuring pass so every source produces uniform wine fields.
   let wineApi = null;
   try {
-    wineApi = await wineApiSearch(query);
+    wineApi = await wineApiSearch(query, details);
     if (wineApi && wineApi.texts && wineApi.texts.length) {
       webTexts = webTexts.concat(wineApi.texts);
       sources.push("WineAPI");
