@@ -533,6 +533,7 @@ if (typeof window.dbUseRemote !== "undefined" && window.dbUseRemote) {
   localStorage.removeItem("wine_vision_key");
   localStorage.removeItem("wine_gemini_key");
   localStorage.removeItem("wine_search_key");
+  localStorage.removeItem("wine_wineapi_key");
 }
 
 // ---- Save (persist to IndexedDB) ----

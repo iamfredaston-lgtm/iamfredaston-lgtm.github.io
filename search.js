@@ -18,6 +18,12 @@ function getSearchKey() {
   return localStorage.getItem("wine_search_key") || "";
 }
 
+const WINEAPI_URL = "https://api.wineapi.io";
+
+function getWineApiKey() {
+  return localStorage.getItem("wine_wineapi_key") || "";
+}
+
 function buildQuery(details) {
   const parts = [details.producer, details.name, details.vintage, details.varietal].filter(Boolean);
   return parts.join(" ") || details.name || "wine";
@@ -79,6 +85,88 @@ async function tavilySearch(query) {
   if (!res.ok) return [];
   const data = await res.json();
   return (data.results || []).map((r) => r.content || "").filter(Boolean);
+}
+
+// ---- WineAPI (optional, structured wine database) ----
+// Pulls structured wine records from WineAPI (api.wineapi.io). In remote
+// mode the Worker injects WINEAPI_API_KEY so every user shares the same
+// service; locally a key can be set in localStorage "wine_wineapi_key".
+// Returns { texts, structured } where texts feed the Gemini structuring
+// pass and structured carries the raw records for direct field use.
+async function wineApiSearch(query, limit = 5) {
+  try {
+    let data;
+    if (typeof window.apiFetch === "function" && window.dbUseRemote) {
+      const res = await window.apiFetch("/api/wineapi", {
+        method: "POST",
+        body: JSON.stringify({ query, limit }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "WineAPI error (" + res.status + ")");
+      }
+      data = await res.json();
+    } else {
+      const key = getWineApiKey();
+      if (!key) return { texts: [], structured: null };
+      const url = WINEAPI_URL + "/wines/search?q=" + encodeURIComponent(query) + "&limit=" + limit;
+      const res = await fetchWithTimeout(url, { headers: { "X-API-Key": key } }, 15000);
+      if (!res.ok) throw new Error("WineAPI error (" + res.status + ")");
+      const searchData = await res.json();
+      let detail = null;
+      if (searchData.results && searchData.results.length && searchData.results[0].id) {
+        try {
+          const dres = await fetchWithTimeout(
+            WINEAPI_URL + "/wines/" + searchData.results[0].id,
+            { headers: { "X-API-Key": key } },
+            15000
+          );
+          if (dres.ok) detail = await dres.json();
+        } catch (e) { /* detail optional */ }
+      }
+      data = { results: searchData.results, detail };
+    }
+    const results = (data.results || []).slice(0, limit);
+    if (!results.length) return { texts: [], structured: null };
+    const texts = formatWineApi(results, data.detail);
+    return { texts, structured: { results, detail: data.detail } };
+  } catch (e) {
+    return { texts: [], structured: null };
+  }
+}
+
+function formatWineApi(results, detail) {
+  const texts = [];
+  for (const r of results) {
+    const parts = [];
+    if (r.name) parts.push(r.name);
+    if (r.winery) parts.push("Winery: " + r.winery);
+    if (r.vintage) parts.push("Vintage: " + r.vintage);
+    if (r.type) parts.push("Type: " + r.type);
+    if (r.region) parts.push("Region: " + r.region);
+    if (r.country) parts.push("Country: " + r.country);
+    if (r.averageRating) {
+      const pct = Math.round((r.averageRating / 5) * 100);
+      parts.push("Average rating: " + r.averageRating + " / 5 (" + pct + " / 100, " + (r.ratingsCount || 0) + " ratings)");
+    }
+    texts.push(parts.join(". "));
+  }
+  const d = detail && !Array.isArray(detail) ? detail : (Array.isArray(detail) ? detail[0] : null);
+  if (d) {
+    const parts = [];
+    if (d.name) parts.push(d.name);
+    if (d.classification) parts.push("Classification: " + d.classification);
+    if (d.body) parts.push("Body: " + d.body);
+    if (d.acidity) parts.push("Acidity: " + d.acidity);
+    if (d.alcoholContent) parts.push("Alcohol: " + d.alcoholContent + "%");
+    if (d.grapes && d.grapes.length) parts.push("Grapes: " + d.grapes.map((g) => g.name || g).join(", "));
+    if (d.description) parts.push(d.description);
+    if (d.priceRange) parts.push("Price range: " + d.priceRange.min + "-" + d.priceRange.max + " " + (d.priceRange.currency || ""));
+    if (d.scores && d.scores.length) parts.push("Scores: " + d.scores.map((s) => (s.score || s) + "/100").join(", "));
+    if (d.pairings && d.pairings.length) parts.push("Pairings: " + d.pairings.join(", "));
+    texts.push(parts.join(". "));
+  }
+  return texts.filter(Boolean);
 }
 
 // ---- Gemini structuring of web results (optional) ----
@@ -371,9 +459,31 @@ async function doSearch(details) {
     /* tavily unavailable — fall back to wikipedia only */
   }
 
+  // Optional WineAPI structured records — fed into the same Gemini
+  // structuring pass so every source produces uniform wine fields.
+  let wineApi = null;
+  try {
+    wineApi = await wineApiSearch(query);
+    if (wineApi && wineApi.texts && wineApi.texts.length) {
+      webTexts = webTexts.concat(wineApi.texts);
+      sources.push("WineAPI");
+    }
+  } catch (e) {
+    /* wineapi unavailable — continue with wikipedia / web search */
+  }
+
   const allText = wikiText + " " + webTexts.join(" ");
   const cost = extractPrice(allText);
-  const reviewScore = extractReviewScore(allText);
+  let reviewScore = extractReviewScore(allText);
+  // WineAPI ratings are 0-5; convert to the 0-100 scale if it beats the
+  // score extracted from free text.
+  if (wineApi && wineApi.structured) {
+    const top = wineApi.structured.results && wineApi.structured.results[0];
+    if (top && top.averageRating) {
+      const s = Math.round((top.averageRating / 5) * 100);
+      if (s > (reviewScore || 0)) reviewScore = s;
+    }
+  }
 
   const structured = await structureWebResults(webTexts);
 
