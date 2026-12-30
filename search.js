@@ -203,7 +203,7 @@ function formatWineApi(results, detail) {
     if (d.alcoholContent) parts.push("Alcohol: " + d.alcoholContent + "%");
     if (d.grapes && d.grapes.length) parts.push("Grapes: " + d.grapes.map((g) => g.name || g).join(", "));
     if (d.description) parts.push(d.description);
-    if (d.priceRange) parts.push("Price range: " + d.priceRange.min + "-" + d.priceRange.max + " " + (d.priceRange.currency || ""));
+    if (d.priceRange && d.priceRange.min != null) parts.push("Price range: $" + d.priceRange.min + "-$" + d.priceRange.max + " " + (d.priceRange.currency || ""));
     if (d.scores && d.scores.length) parts.push("Scores: " + d.scores.map((s) => (s.score || s) + "/100").join(", "));
     if (d.pairings && d.pairings.length) parts.push("Pairings: " + d.pairings.join(", "));
     texts.push(parts.join(". "));
@@ -516,12 +516,26 @@ async function doSearch(details) {
   }
 
   const allText = wikiText + " " + webTexts.join(" ");
-  const cost = extractPrice(allText);
+  let cost = extractPrice(allText);
   let reviewScore = extractReviewScore(allText);
-  // WineAPI ratings are 0-5; convert to the 0-100 scale if it beats the
-  // score extracted from free text.
+  // WineAPI returns structured price + critic scores directly. Prefer them
+  // over the fragile free-text regexes: priceRange gives a real price, and
+  // the scores array holds 0-100 critic scores. Also convert the 0-5
+  // averageRating to the 0-100 scale when it beats the extracted score.
   if (wineApi && wineApi.structured) {
+    const detail = wineApi.structured.detail;
     const top = wineApi.structured.results && wineApi.structured.results[0];
+    if (detail && detail.priceRange && detail.priceRange.min != null) {
+      const cur = detail.priceRange.currency || "USD";
+      cost = "$" + detail.priceRange.min + "-$" + detail.priceRange.max + " " + cur;
+    }
+    if (detail && detail.scores && detail.scores.length) {
+      const best = detail.scores.reduce((m, s) => {
+        const v = s && (s.score != null ? s.score : parseFloat(s.scoreText));
+        return v != null && v > m ? v : m;
+      }, 0);
+      if (best > (reviewScore || 0)) reviewScore = best;
+    }
     if (top && top.averageRating) {
       const s = Math.round((top.averageRating / 5) * 100);
       if (s > (reviewScore || 0)) reviewScore = s;
