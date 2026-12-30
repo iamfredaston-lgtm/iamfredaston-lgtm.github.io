@@ -20,6 +20,15 @@ function getSearchKey() {
 
 const WINEAPI_URL = "https://api.wineapi.io";
 
+// Fixed USD -> GBP rate (approx. 0.79). WineAPI always returns prices in USD,
+// so we convert to pounds for display. Update this value if the rate drifts.
+const USD_TO_GBP = 0.79;
+
+function gbp(amount) {
+  const v = Math.round(amount * USD_TO_GBP * 100) / 100;
+  return v % 1 === 0 ? v.toFixed(0) : v.toFixed(2);
+}
+
 function getWineApiKey() {
   return localStorage.getItem("wine_wineapi_key") || "";
 }
@@ -203,7 +212,7 @@ function formatWineApi(results, detail) {
     if (d.alcoholContent) parts.push("Alcohol: " + d.alcoholContent + "%");
     if (d.grapes && d.grapes.length) parts.push("Grapes: " + d.grapes.map((g) => g.name || g).join(", "));
     if (d.description) parts.push(d.description);
-    if (d.priceRange && d.priceRange.min != null) parts.push("Price range: $" + d.priceRange.min + "-$" + d.priceRange.max + " " + (d.priceRange.currency || ""));
+    if (d.priceRange && d.priceRange.min != null) parts.push("Price range: £" + gbp(d.priceRange.min) + "-£" + gbp(d.priceRange.max) + " GBP");
     if (d.scores && d.scores.length) parts.push("Scores: " + d.scores.map((s) => (s.score || s) + "/100").join(", "));
     if (d.pairings && d.pairings.length) parts.push("Pairings: " + d.pairings.join(", "));
     texts.push(parts.join(". "));
@@ -526,8 +535,8 @@ async function doSearch(details) {
     const detail = wineApi.structured.detail;
     const top = wineApi.structured.results && wineApi.structured.results[0];
     if (detail && detail.priceRange && detail.priceRange.min != null) {
-      const cur = detail.priceRange.currency || "USD";
-      cost = "$" + detail.priceRange.min + "-$" + detail.priceRange.max + " " + cur;
+      // WineAPI prices are USD; convert to pounds for display.
+      cost = "£" + gbp(detail.priceRange.min) + "-£" + gbp(detail.priceRange.max) + " GBP";
     }
     if (detail && detail.scores && detail.scores.length) {
       const best = detail.scores.reduce((m, s) => {
