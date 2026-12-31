@@ -990,7 +990,7 @@ const ONE_DAY = 86400000;
 // ---- Auth (Clerk) ----
 // Paste your Clerk publishable key here (from https://dashboard.clerk.com).
 // Leave empty to run in local-only mode (no cloud sync).
-const CLERK_PUBLISHABLE_KEY = "pk_test_b3JnYW5pYy1zcXVpcnJlbC0xNC5jbGVyay5hY2NvdW50cy5kZXYk";
+const CLERK_PUBLISHABLE_KEY = "pk_live_Y2xlcmsubG92ZXdpbmUuYXBwJA";
 
 let appStarted = false;
 let authToken = null;
