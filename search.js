@@ -227,7 +227,7 @@ function formatWineApi(results, detail) {
 // the search still works — it just falls back to the regex heuristics.
 const STRUCTURE_CONFIG = {
   // Set this to the Gemini Flash model you want to use for structuring.
-  geminiModel: "gemini-2.5-flash",
+  geminiModel: "gemini-4-hydrogen",
   endpoint: "https://generativelanguage.googleapis.com/v1beta/models/",
 };
 
