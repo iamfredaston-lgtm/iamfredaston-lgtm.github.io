@@ -188,8 +188,26 @@ function bottleCategoryLinks(b) {
 }
 
 // ---- Remote API calls ----
-async function apiFetch(path, options = {}) {
-  const token = (typeof window.getAuthToken === "function" && window.getAuthToken()) || "";
+
+// Clerk session tokens expire (~60s). A token captured once at sign-in goes
+// stale, so every later request 401s with "Unauthorized (signed-out)".
+// Always ask Clerk for a fresh one; fall back to the cached token offline.
+async function getFreshToken() {
+  try {
+    const clerk = window.Clerk;
+    if (clerk && clerk.session && typeof clerk.session.getToken === "function") {
+      const t = await clerk.session.getToken();
+      if (t) {
+        if (typeof window.setAuthToken === "function") window.setAuthToken(t);
+        return t;
+      }
+    }
+  } catch (_) {}
+  return (typeof window.getAuthToken === "function" && window.getAuthToken()) || "";
+}
+
+async function apiFetch(path, options = {}, _retried = false) {
+  const token = await getFreshToken();
   const controller = new AbortController();
   const timeoutMs = options.timeout || 8000;
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -204,6 +222,12 @@ async function apiFetch(path, options = {}) {
         ...(options.headers || {}),
       },
     });
+    if (res.status === 401 && !_retried) {
+      // Token was rejected — force a refresh and retry exactly once.
+      clearTimeout(timer);
+      try { if (window.Clerk && window.Clerk.session) await window.Clerk.session.getToken({ skipCache: true }); } catch (_) {}
+      return apiFetch(path, options, true);
+    }
     if (!res.ok) {
       let detail = "";
       try {

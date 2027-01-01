@@ -995,6 +995,8 @@ const CLERK_PUBLISHABLE_KEY = "pk_live_Y2xlcmsubG92ZXdpbmUuYXBwJA";
 let appStarted = false;
 let authToken = null;
 window.getAuthToken = () => authToken;
+// api.js writes refreshed Clerk tokens back here so the cached value never goes stale.
+window.setAuthToken = (t) => { authToken = t || null; };
 
 function showAuthOverlay(show) {
   const el = document.getElementById("authOverlay");
